@@ -539,7 +539,11 @@ local function RenderQuest(questID, story)
                 text = text,
                 font = "GameFontHighlight",
                 onClick = function()
-                    if link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+                    -- Ctrl+click previews the item in the dressing room, Shift+click links it in chat.
+                    local itemLink = link or (GetItemInfo and select(2, GetItemInfo(itemID))) or ("item:" .. itemID)
+                    if IsModifiedClick and IsModifiedClick("DRESSUP") and DressUpItemLink then
+                        DressUpItemLink(itemLink)
+                    elseif link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
                         ChatEdit_InsertLink(link)
                     end
                 end,
