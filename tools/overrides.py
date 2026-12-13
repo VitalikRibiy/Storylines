@@ -207,6 +207,7 @@ ZONE_OVERRIDES = {
 # AreaID -> AreaID, applied while resolving a quest's zone (e.g. sub-areas missing from QuestieDB).
 ZONE_REMAP = {
     25: 1584,  # Blackrock Mountain -> Blackrock Depths
+    16985: 16667,  # Shaper's Terrace's outdoor area -> the dungeon (its quests moved to 16667 in QuestieDB)
 }
 
 # Dungeons new in WoW Forever that QuestieDB's dungeon table does not list yet:
@@ -217,13 +218,14 @@ ZONE_REMAP = {
 # AreaIDs with the official WoW Forever release; QuestieDB's own dungeon table lists them now.
 # The Drowned City, Krol'dok Stronghold, Alcaz Prison and Blackmaw Hold got real AreaIDs (and their
 # first quests) the same way; like Shaper's Terrace, QuestieDB's own dungeon table doesn't list
-# them yet, so they stay here with their real AreaID instead of a placeholder.
+# them yet, so they stay here with their real AreaID instead of a placeholder. Shaper's Terrace's
+# quests moved from 16985 (THE_SHAPERS_TERRACE_FOREVER) to the instance area 16667 in QuestieDB.
 EXTRA_DUNGEONS = {
     16550: ("The Drowned City", 33),              # levels 35-40, Stranglethorn Vale
     16842: ("Krol'dok Stronghold", 16591),         # levels 40-45, Riverglades
     16620: ("Alcaz Prison", 15),                  # levels 48-53, Alcaz Island, Dustwallow Marsh
     16554: ("Blackmaw Hold", 16),                 # levels 55-60, Azshara
-    16985: ("Shaper's Terrace", 490),             # levels 58-60, Un'Goro Crater
+    16667: ("The Shaper's Terrace", 490),         # levels 58-60, Un'Goro Crater
 }
 
 # AreaID -> display name for zones whose name is missing from the source data.

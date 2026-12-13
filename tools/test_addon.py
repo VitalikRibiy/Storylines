@@ -122,6 +122,19 @@ Settings = {
 }
 Minimap = CreateFrame("Frame", "Minimap")
 GameTooltip = CreateFrame("GameTooltip", "GameTooltip")
+-- The real tooltip rejects a non-number color or alpha (SetText's wrap flag comes after alpha:
+-- SetText(text, r, g, b, alpha, wrap), while AddLine has no alpha: AddLine(text, r, g, b, wrap)).
+local function checkNumbers(method, ...)
+    for i = 1, select("#", ...) do
+        local v = select(i, ...)
+        if v ~= nil and type(v) ~= "number" then
+            error(("bad argument #%d to '%s' (number expected, got %s)"):format(i + 2, method, type(v)), 3)
+        end
+    end
+end
+function GameTooltip:SetText(text, r, g, b, alpha, wrap) checkNumbers("SetText", r, g, b, alpha); self.__text = text or "" end
+function GameTooltip:AddLine(text, r, g, b, wrap) checkNumbers("AddLine", r, g, b) end
+function GameTooltip:AddDoubleLine(l, rt, r1, g1, b1, r2, g2, b2) checkNumbers("AddDoubleLine", r1, g1, b1, r2, g2, b2) end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) printed[#printed + 1] = msg end }
 UISpecialFrames = {}
 SlashCmdList = {}
@@ -408,6 +421,17 @@ def main():
             if row:IsShown() then row:GetScript('OnEnter')(row) end
         end""")
     check(True, "tooltips render without errors")
+    # Every hoverable control in the window (buttons, checkboxes, ...) shows its tooltip without errors.
+    hovered = lua_do("""local ns = ...
+        local n = 0
+        local function walk(f)
+            local onEnter = f.__scripts and f.__scripts.OnEnter
+            if onEnter then onEnter(f); n = n + 1 end
+            for _, c in ipairs(f.__children or {}) do walk(c) end
+        end
+        walk(StorylinesFrame)
+        return n""")
+    check(hovered > 5, "every control in the window shows its tooltip without errors (%d)" % hovered)
     # Ignore the first step via right-click, then restore.
     lua_do("""local ns = ...
         local row = StorylinesFrame.storyList.rows[2]
@@ -877,7 +901,7 @@ def main():
         ns:OpenOptions()
         return __visibleText(StorylinesOptionsPanel)""")
     for needle in ("Background opacity", "Text size", "Details panel", "Lock window", "Reputation warnings",
-                   "Hide gray (too low level) quests", "Sort storylines by", "Show quest IDs", "Ignored: 0 storylines",
+                   "Hide gray (too low level) quests", "Sort storylines by", "Show quest IDs", "Completionist", "Ignored: 0 storylines",
                    "Favorites: 0 storylines, 0 quests","All Storylines settings", "Show minimap button", "Waypoints"):
         check(needle in page, "the options page shows " + needle)
     window = lua_do("""local ns = ...
@@ -977,6 +1001,57 @@ def main():
         __completed = {} ns:InvalidateProgress()
         return tostring(hidden) .. ' ' .. tostring(selectedShown)""")
     check(finished == "true true", "finished zones can be hidden, except the selected one (%s)" % finished)
+    completionist = lua_do("""local ns = ...
+        -- A zone with every storyline done but side quests left: finished normally, not for a
+        -- completionist. (Westfall's side quests are all breadcrumbs that count as done with its
+        -- storylines, so pick the first Eastern Kingdoms zone whose side quests stay open.)
+        local function finishStories(areaID)
+            for _, story in ipairs(ns:GetZoneStories(areaID)) do
+                for _, step in ipairs(story.steps) do for _, id in ipairs(ns.StepIDs(step)) do __completed[id] = true end end
+            end
+            ns:InvalidateProgress()
+        end
+        local ids = {}
+        for areaID, zone in pairs(ns.Zones) do if zone.group == 1 then ids[#ids + 1] = areaID end end
+        table.sort(ids)
+        local area
+        for _, areaID in ipairs(ids) do
+            finishStories(areaID)
+            local done, total, sideDone, sideTotal = ns:GetZoneProgress(areaID)
+            if total > 0 and done == total and sideDone < sideTotal then area = areaID break end
+            __completed = {} ns:InvalidateProgress()
+        end
+        ns.db.collapsedGroups[1] = false
+        local function zoneRow(areaID)
+            for _, row in ipairs(StorylinesFrame.zoneList.rows) do
+                if row:IsShown() and row.item and row.item.type == 'zone' and row.item.areaID == areaID then return row end
+            end
+        end
+        local function state()
+            ns:ShowUI(area) ns:RefreshUI()
+            local done, total, sideDone, sideTotal = ns:GetZoneProgress(area)
+            local row = zoneRow(area)
+            local tip = ''
+            local addLine = GameTooltip.AddLine
+            GameTooltip.AddLine = function(self, text, ...) tip = tip .. text .. ';' return addLine(self, text, ...) end
+            row:GetScript('OnEnter')(row)
+            GameTooltip.AddLine = addLine
+            return tostring(ns:IsZoneComplete(done, total, sideDone, sideTotal)) .. ' '
+                .. row.right:GetText():sub(1, 10) .. ' ' .. tostring(StorylinesFrame.progressBar:GetValue() == 1)
+                .. ' ' .. (tip:match('Zone complete!') or tip:match('side quests left') or '-')
+        end
+        local off = state()
+        ns.db.completionist = true
+        local on = state()
+        for _, entry in ipairs(ns:GetZoneSideQuests(area)) do __completed[entry.questID] = true end
+        ns:InvalidateProgress()
+        local all = state()
+        ns.db.completionist = false
+        __completed = {} ns:InvalidateProgress()
+        return off .. ' | ' .. on .. ' | ' .. all""")
+    check(completionist == "true |cff40ff40 true Zone complete! | false |cffffd100 false side quests left | "
+          "true |cff40ff40 true Zone complete!",
+          "Completionist: a zone with side quests left isn't marked finished until they're done too (%s)" % completionist)
     warn = lua_do("""local ns = ...
         local before, errors = #__printed, #__errors
         ns.db.repWarnings = 'chat'
@@ -1860,6 +1935,31 @@ def main():
         return result""")
     check(unknown_old == "1 true false",
           "an unrecognized old version (skipped many updates) falls back to just the latest entry (%s)" % unknown_old)
+
+    # The real history: updating from the previous entry's version to the newest one shows every
+    # line of the newest entry and none of the previous one. Also a test build (x.y.z-test) of the
+    # newest version, which isn't in the history itself, shows the newest entry.
+    real = lua_do("""local ns = ...
+        local newest, previous = ns.WhatsNew[1], ns.WhatsNew[2]
+        local function popupFor(version, last)
+            wipe(__shownPopups)
+            __version = version
+            ns.db.lastSeenVersion = last
+            ns.isFreshInstall = false
+            ns:CheckWhatsNew()
+            local text = #__shownPopups > 0 and StaticPopupDialogs["STORYLINES_WHATS_NEW"].text or ""
+            local hasNew, hasOld = true, false
+            for _, line in ipairs(newest.lines) do hasNew = hasNew and text:find(line, 1, true) ~= nil end
+            for _, line in ipairs(previous.lines) do hasOld = hasOld or text:find(line, 1, true) ~= nil end
+            return tostring(#__shownPopups) .. " " .. tostring(hasNew) .. " " .. tostring(hasOld)
+        end
+        local result = newest.version .. ": " .. popupFor(newest.version, previous.version)
+            .. " | test: " .. popupFor(newest.version .. "-test", previous.version)
+        ns.db.lastSeenVersion = nil
+        __version = nil
+        return result""")
+    check(real.endswith(": 1 true false | test: 1 true false"),
+          "updating to the newest version shows its what's-new popup, only its lines (%s)" % real)
 
     print("Data sanity:")
     bad = lua_do("""local ns = ...

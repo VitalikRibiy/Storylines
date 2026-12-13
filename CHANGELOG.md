@@ -2,6 +2,27 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
+## [1.0.13] - Unreleased
+
+### Added
+- **Completionist option** (Options, under Lists): a zone only counts as finished - green, and hidden
+  by "Hide finished zones" - once all its side quests are done too, not just its storylines. Its
+  progress bar then counts side quests, and the zone's tooltip says how many are left. Requested on
+  CurseForge.
+
+### Changed
+- **Updated to QuestieDB's latest data**: 647 storylines and 1,092 side quests, up from 632 and
+  down from 1,217. 144 former side quests are now linked into their storylines, the Mount Hyjal,
+  Gelkis Village and Magram centaur quests are available to the other faction too, and the weekly
+  "In Demand" quests and quests Questie lists as unobtainable are left out.
+- **The Shaper's Terrace** uses its real AreaID (16667), where QuestieDB now files its quests;
+  without this it would have been listed twice.
+
+### Fixed
+- **Error when hovering the Quest Plan or Favorites button** ("bad argument #6 to SetText"): their
+  tooltips passed the text-wrap flag where the game expects a transparency value. Reported on
+  CurseForge.
+
 ## [1.0.12] - 2026-12-07
 
 ### Added

@@ -393,6 +393,9 @@ local function Build()
     Choice(col, "sortBy", "Sort storylines by", "Order of the storylines in a zone. Progress lists the ones you are "
         .. "on first, then new ones, then finished ones.",
         { { "level", "Level" }, { "name", "Name" }, { "progress", "Progress" } })
+    Check(col, "completionist", "Completionist: zones need every side quest", "A zone only counts as finished "
+        .. "(green, and hidden by Hide finished zones) once all its storylines and all its side quests are done. "
+        .. "Off: finishing its storylines is enough.")
     Check(col, "hideFinishedZones", "Hide finished zones", "Hide zones in the zone list where you have finished "
         .. "everything. Group totals still count them.")
     Check(col, "showAllProfessions", "Show professions you haven't learned", "List the quests of every profession "

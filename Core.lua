@@ -25,6 +25,7 @@ local defaults = {
     maxLevelsAbove = 0,      -- hide storylines starting more than this many levels above you (0 = off)
     sortBy = "level",        -- "level" | "name" | "progress"
     hideFinishedZones = false,
+    completionist = false,   -- a zone is finished only once its side quests are done too
     showQuestIDs = false,
     treeView = true,         -- show where a storyline branches into separate lines
     showAllProfessions = false, -- list professions this character hasn't learned too
@@ -718,6 +719,16 @@ function ns:GetZoneProgress(areaID)
         end
     end
     return storiesDone, storiesTotal, sideDone, sideTotal
+end
+
+--- Whether a zone counts as finished (green, hidden by "Hide finished zones"): every storyline done,
+-- and with the Completionist option every side quest too. A zone with only side quests is finished
+-- once those are done.
+function ns:IsZoneComplete(done, total, sideDone, sideTotal)
+    if total == 0 then
+        return sideTotal > 0 and sideDone == sideTotal
+    end
+    return done == total and (sideDone == sideTotal or not self.db.completionist)
 end
 
 function ns:GetStoryLevelRange(story)

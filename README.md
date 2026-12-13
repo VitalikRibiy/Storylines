@@ -84,7 +84,8 @@ zone has, which ones you skipped completely, and which quest in a chain you need
     window, close with Escape, reset size and position.
   - *Lists*: hide completed, side quests, show ignored, follow my zone, hide gray quests, hide
     quests far above your level (storylines and side quests; started ones always stay), sort by
-    level, name or progress, hide finished zones, show unlearned professions, show quest IDs.
+    level, name or progress, hide finished zones, completionist (a zone only counts as finished once
+    its side quests are done too), show unlearned professions, show quest IDs.
   - *Notifications*: chat messages, reputation warnings, completion sound.
   - *Map*: minimap button, book button in the map's quest list, waypoints with TomTom or the
     game's map pin.
@@ -154,7 +155,7 @@ dungeon, raid or battleground also gets that type.
    to shown in grey. Group totals count each storyline once.
 7. It names each storyline after its final quest, skipping generic names like "Return to …".
 
-The current data has **632 storylines and 1,217 side quests across 50 zones, 35 dungeons and
+The current data has **647 storylines and 1,092 side quests across 50 zones, 35 dungeons and
 raids, 4 battlegrounds, 9 classes and 12 professions**. A dungeon QuestieDB has no quests for yet
 is listed already with "no quests yet", and fills in once the data is regenerated after QuestieDB
 adds them.

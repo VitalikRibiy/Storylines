@@ -357,6 +357,21 @@ local function progressColor(done, total)
     return "|cffb0b0b0"
 end
 
+--- Count text (right side) and name color for a zone row. A zone whose storylines are all done
+-- but that still has side quests left with the Completionist option stays yellow, not green.
+local function ZoneStatus(item)
+    local done, total, prefix = item.done, item.total, ""
+    if total == 0 and item.sideTotal == 0 then
+        return "|cff707070no quests yet|r", COLOR_DONE
+    elseif total == 0 then
+        -- Only side quests here: show those instead.
+        done, total, prefix = item.sideDone, item.sideTotal, "|cff909090side|r "
+    end
+    local complete = ns:IsZoneComplete(item.done, item.total, item.sideDone, item.sideTotal)
+    local color = complete and "|cff40ff40" or (done > 0 and "|cffffd100" or "|cffb0b0b0")
+    return prefix .. color .. done .. "/" .. total .. "|r", complete and COLOR_GREEN or COLOR_WHITE
+end
+
 local function BuildZoneItems()
     local byGroup, groupDone, groupTotal, counted = {}, {}, {}, {}
     for areaID, zone in pairs(ns.Zones) do
@@ -366,7 +381,7 @@ local function BuildZoneItems()
         if total > 0 or sideTotal > 0 or zone.group == 3 then
             local group = zone.group
             byGroup[group] = byGroup[group] or {}
-            local finished = (total > 0 or sideTotal > 0) and done == total
+            local finished = ns:IsZoneComplete(done, total, sideDone, sideTotal)
                 and (sideDone == sideTotal or not ns.db.showSide)
             if not (ns.db.hideFinishedZones and finished and areaID ~= ns.selectedArea) then
                 table.insert(byGroup[group], { type = "zone", areaID = areaID, done = done, total = total,
@@ -414,21 +429,14 @@ local function UpdateZoneRow(row, item)
         })
     else
         local isCurrent = item.areaID == ns.currentArea
-        local done, total, right = item.done, item.total, nil
-        if total == 0 and item.sideTotal == 0 then
-            right = "|cff707070no quests yet|r"
-        elseif total == 0 then
-            -- Only side quests here: show those instead.
-            done, total = item.sideDone, item.sideTotal
-            right = "|cff909090side|r " .. progressColor(done, total) .. done .. "/" .. total .. "|r"
-        end
+        local right, color = ZoneStatus(item)
         SetRow(row, {
             indent = 8,
             icon = isCurrent and ICON_HERE or nil,
             iconSize = 14,
             text = item.name,
-            color = (total == 0 and COLOR_DONE) or ((done == total) and COLOR_GREEN) or COLOR_WHITE,
-            right = right or (progressColor(done, total) .. done .. "/" .. total .. "|r"),
+            color = color,
+            right = right,
             selected = item.areaID == ns.selectedArea,
         })
     end
@@ -463,6 +471,11 @@ local function OnZoneRowEnter(row)
     GameTooltip:AddDoubleLine("Storylines", done .. " / " .. total, nil, nil, nil, 1, 1, 1)
     if sideTotal > 0 then
         GameTooltip:AddDoubleLine("Side quests", sideDone .. " / " .. sideTotal, nil, nil, nil, 1, 1, 1)
+    end
+    if ns:IsZoneComplete(done, total, sideDone, sideTotal) then
+        GameTooltip:AddLine("Zone complete!", 0.25, 1, 0.25)
+    elseif ns.db.completionist and total > 0 and done == total then
+        GameTooltip:AddLine(("%d side quests left to complete this zone."):format(sideTotal - sideDone), 1, 0.82, 0)
     end
     if item.areaID == ns.currentArea then
         GameTooltip:AddLine("You are here.", 0.5, 0.8, 1)
@@ -1004,19 +1017,13 @@ local function UpdateStoryRow(row, item)
         if zone.parent and zone.parent > 0 and ns.Zones[zone.parent] then
             where = ns:GetZoneName(zone.parent)
         end
-        local done, total, right = item.done, item.total, nil
-        if total == 0 and item.sideTotal == 0 then
-            right = "|cff707070no quests yet|r"
-        elseif total == 0 then
-            done, total = item.sideDone, item.sideTotal
-            right = "|cff909090side|r " .. progressColor(done, total) .. done .. "/" .. total .. "|r"
-        end
+        local right, color = ZoneStatus(item)
         SetRow(row, {
             icon = item.areaID == ns.currentArea and ICON_HERE or nil,
             text = item.name .. " |cff909090(" .. where .. ")|r",
             font = "GameFontNormal",
-            color = (total > 0 and done == total) and COLOR_GREEN or COLOR_WHITE,
-            right = right or (progressColor(done, total) .. done .. "/" .. total .. "|r"),
+            color = color == COLOR_DONE and COLOR_WHITE or color,
+            right = right,
         })
     elseif item.type == "header" then
         SetRow(row, { icon = item.icon, text = item.text, font = "GameFontNormal", color = COLOR_GOLD,
@@ -1422,7 +1429,7 @@ local function CreateMainFrame()
     planButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("What to do now, from your quest log: ready turn-ins first, then your",
-            1, 1, 1, true)
+            1, 1, 1, 1, true)
         GameTooltip:AddLine("biggest cluster of quests in one zone, with anything else you could", 1, 1, 1, true)
         GameTooltip:AddLine("pick up while you're there.", 1, 1, 1, true)
         GameTooltip:Show()
@@ -1438,7 +1445,7 @@ local function CreateMainFrame()
     end)
     favoritesButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Storylines and quests you've starred, wherever they are - a list to plan around,", 1, 1, 1, true)
+        GameTooltip:SetText("Storylines and quests you've starred, wherever they are - a list to plan around,", 1, 1, 1, 1, true)
         GameTooltip:AddLine("whether or not they're in your log yet.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -1625,8 +1632,13 @@ function ns:RefreshUI(keepStoryOffset, skipInspector)
         summary = summary .. ("    Side quests: |cffffffff%d / %d|r"):format(sideDone, sideTotal)
     end
     frame.zoneSummary:SetText(summary)
-    frame.progressBar:SetValue(total > 0 and done / total or 0)
-    if total > 0 and done == total then
+    if self.db.completionist then
+        local all = total + sideTotal
+        frame.progressBar:SetValue(all > 0 and (done + sideDone) / all or 0)
+    else
+        frame.progressBar:SetValue(total > 0 and done / total or 0)
+    end
+    if total > 0 and self:IsZoneComplete(done, total, sideDone, sideTotal) then
         frame.progressBar:SetStatusBarColor(0.25, 0.9, 0.25)
     else
         frame.progressBar:SetStatusBarColor(0.95, 0.75, 0.1)

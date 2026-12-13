@@ -4,6 +4,13 @@ local _, ns = ...
 -- Core.lua). Newest first. Plain, human language for players - not CHANGELOG.md's more
 -- technical wording, and not every change, just what a player would actually notice.
 ns.WhatsNew = {
+    { version = "1.0.13", lines = {
+        "New option for completionists: a zone is only marked finished once you've done all its side "
+            .. "quests too, not just its storylines. Turn it on in Options, under Lists.",
+        "Updated quest data from Questie: more quests are now linked into their storylines, and "
+            .. "the Mount Hyjal, Gelkis and Magram centaur quests show for both factions.",
+        "Fixed an error when hovering the Quest Plan or Favorites button.",
+    } },
     { version = "1.0.12", lines = {
         "You can now favorite a whole storyline, not just a single quest: click the star at the end "
             .. "of a storyline's row. Favorited storylines show up in your Favorites list under their "
