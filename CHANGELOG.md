@@ -2,7 +2,7 @@
 
 All notable changes to Storylines. The newest version is at the top.
 
-## [1.0.13] - Unreleased
+## [1.0.13] - 2026-12-13
 
 ### Added
 - **Completionist option** (Options, under Lists): a zone only counts as finished - green, and hidden
